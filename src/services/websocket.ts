@@ -11,8 +11,8 @@ const start = (socketUrl: string, receiveCb: (event: any) => void) => {
   }
 
   socket = new WebSocket(socketUrl || WS_URL)
-  socket.addEventListener('open', (event) => {
-    console.log('Connected to AI socket')
+  socket.addEventListener('open', () => {
+    console.log('Connected to wake-word socket:', socketUrl)
     // ws.send('Hello Server!')
   })
 
@@ -23,10 +23,15 @@ const start = (socketUrl: string, receiveCb: (event: any) => void) => {
   })
 
   socket.addEventListener('close', () => {
-    console.log('socket closed')
+    console.log('Wake-word socket closed; retrying in 5 seconds')
+    socket = null
     setTimeout(() => {
       start(socketUrl, receiveCb)
     }, 5000)
+  })
+
+  socket.addEventListener('error', (event) => {
+    console.error('Wake-word socket connection error:', socketUrl, event)
   })
 }
 
@@ -56,7 +61,14 @@ export const openWakeWordSocket = {
   start: ({wakeWordDetectedFn}: {wakeWordDetectedFn: () => void}) => {
     const receiveMsgCallback = (eventData) => {
       console.log('EVENT DATA: ', eventData)
-      wakeWordDetectedFn()
+      try {
+        const message = JSON.parse(eventData)
+        if (message.message === 'wakeword_detected') {
+          wakeWordDetectedFn()
+        }
+      } catch (error) {
+        console.error('Invalid wake-word socket message:', eventData, error)
+      }
     }
     start(`ws://${config.openWakeWordServer}`, receiveMsgCallback)
   },

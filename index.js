@@ -1,5 +1,5 @@
 import path from 'path'
-import {app, ipcMain} from 'electron'
+import {app, ipcMain, session} from 'electron'
 import {installExtension, REACT_DEVELOPER_TOOLS} from 'electron-devtools-installer'
 import menu from 'electron-context-menu'
 import dotenv from 'dotenv'
@@ -22,6 +22,7 @@ menu({
 })
 
 function isTrustedAppOrigin(url) {
+  if (!url) return false
   if (url.startsWith('file://')) return true
 
   if (config.isDevelopment) {
@@ -36,14 +37,28 @@ function isTrustedAppOrigin(url) {
   return false
 }
 
-app.on('permission-check-handler', (_webContents, permission, requestingOrigin) => {
-  return permission === 'media' && isTrustedAppOrigin(requestingOrigin)
-})
+function allowMediaPermission(permission, requestingUrl) {
+  return permission === 'media' && isTrustedAppOrigin(requestingUrl)
+}
 
-app.on('permission-request-handler', (webContents, permission, callback, details) => {
-  const requestingUrl = details.requestingUrl || webContents.getURL()
-  callback(permission === 'media' && isTrustedAppOrigin(requestingUrl))
-})
+function setMediaPermissions() {
+  session.defaultSession.setPermissionRequestHandler(
+    (webContents, permission, callback, details) => {
+      callback(
+        allowMediaPermission(
+          permission,
+          details.requestingUrl || webContents.getURL()
+        )
+      )
+    }
+  )
+
+  session.defaultSession.setPermissionCheckHandler(
+    (_webContents, permission, requestingOrigin) => {
+      return allowMediaPermission(permission, requestingOrigin)
+    }
+  )
+}
 
 let mainWindow
 
@@ -89,7 +104,10 @@ function createWindow() {
   // mainWindow.webContents.openDevTools({mode: 'detach'})
 }
 
-app.on('ready', createWindow)
+app.whenReady().then(() => {
+  setMediaPermissions()
+  createWindow()
+})
 app.commandLine.appendSwitch('disable-features', 'Autofill')
 app.commandLine.appendSwitch('disable_gpu')
 app.disableHardwareAcceleration()

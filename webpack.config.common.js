@@ -48,16 +48,16 @@ module.exports = {
           {
             loader: 'css-loader',
             options: {
-              modules: true,
-            },
-          },
+              modules: true
+            }
+          }
         ],
-        include: /\.module\.css$/,
+        include: /\.module\.css$/
       },
       {
         test: /\.css$/,
         use: [miniCssExtractPlugin.loader, 'css-loader'],
-        exclude: /\.module\.css$/,
+        exclude: /\.module\.css$/
       },
       //{
       //test: /\.css$/,
@@ -141,15 +141,14 @@ module.exports = {
       'process.env.OPEN_WAKEWORD_IP_PORT': JSON.stringify(
         process.env.OPEN_WAKEWORD_IP_PORT || ''
       ),
-      'process.env.STT_HOST': JSON.stringify(
-        process.env.STT_HOST || ''
-      ),
-      'process.env.TTS_HOST': JSON.stringify(
-        process.env.TTS_HOST || ''
-      ),
+      'process.env.STT_HOST': JSON.stringify(process.env.STT_HOST || ''),
+      'process.env.TTS_HOST': JSON.stringify(process.env.TTS_HOST || ''),
       'process.env.OPENAI_KEY': JSON.stringify(process.env.OPENAI_KEY || ''),
       'process.env.OPENROUTE_KEY': JSON.stringify(
         process.env.OPENROUTE_KEY || ''
+      ),
+      'process.env.USE_LOCAL_AI': JSON.stringify(
+        process.env.USE_LOCAL_AI || ''
       ),
       'process.env.USE_WAKEWORD': JSON.stringify(
         process.env.USE_WAKEWORD || ''

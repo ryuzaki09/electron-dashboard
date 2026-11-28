@@ -21,9 +21,16 @@ export function useVoiceAssistant() {
     setVoiceAssistantIsListening: setIsListening
   } = mainStore((state) => state)
 
+  React.useEffect(() => {
+    console.log('Wake-word configuration:', {
+      enabled: config.useWakeWord,
+      server: config.openWakeWordServer
+    })
+  }, [])
+
   React.useEffect(
     () => {
-      if (config.openWakeWordServer) {
+      if (config.useWakeWord && config.openWakeWordServer) {
         openWakeWordSocket.start({
           wakeWordDetectedFn: () => {
             savedVolumeRef.current = currentVolumeRef.current
