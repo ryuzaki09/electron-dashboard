@@ -7,6 +7,7 @@ export const config = {
   homeAssistantToken: process.env.HA_LONG_LIVE_TOKEN,
   localAiHost: process.env.OPENWEBUI_HOST,
   localAiKey: process.env.OPENWEBUI_KEY,
+  localAiModel: process.env.LOCAL_AI_MODEL || 'qwen3.5-9b',
   externalApiUrl: process.env.BACKEND_API_URL,
   localApiUrl: process.env.LOCAL_API_URL,
   openweatherKey: process.env.OPENWEATHER_KEY,

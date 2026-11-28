@@ -138,6 +138,9 @@ module.exports = {
       'process.env.OPENWEBUI_HOST': JSON.stringify(
         process.env.OPENWEBUI_HOST || ''
       ),
+      'process.env.LOCAL_AI_MODEL': JSON.stringify(
+        process.env.LOCAL_AI_MODEL || ''
+      ),
       'process.env.OPEN_WAKEWORD_IP_PORT': JSON.stringify(
         process.env.OPEN_WAKEWORD_IP_PORT || ''
       ),

@@ -4,16 +4,50 @@ import {config} from '../config'
 import {getToday, getCurrentTime} from '../helpers/time'
 import {getFunctionCall} from '../helpers/localAiHandler'
 
+function logElapsed(label: string, started: number) {
+  console.log(`[timing] ${label}: ${Date.now() - started}ms`)
+}
+
+function toSpeechText(text: string) {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\s*[-+•]\s+/gm, '')
+    .replace(/(^|\s)\d+[.)]\s+/g, '$1')
+    .replace(/[*_#>`~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function splitIntoSentences(text: string) {
+  return toSpeechText(text)
+    .split(/(?<=[.!?])\s+/)
+    .flatMap((sentence) => {
+      const words = sentence.split(' ')
+      if (words.length <= 30) return [sentence]
+      const chunks: string[] = []
+      for (let i = 0; i < words.length; i += 30) {
+        chunks.push(words.slice(i, i + 30).join(' '))
+      }
+      return chunks
+    })
+    .filter(Boolean)
+}
+
 const aiClient = axios.create({
-  baseURL: `http://${config.localAiHost}/api`,
+  baseURL: `http://${config.localAiHost}/v1`,
   headers: {
     Authorization: `Bearer ${config.localAiKey}`
   }
 })
 
 const systemPrompt = {
-  role: 'assistant',
+  role: 'system',
   content: `
+You are a home assistant. Reply in plain text only, with no markdown, asterisks, bullets, numbered lists, headings or code formatting. Keep answers to one or two short sentences.
 You MUST respond in structured JSON format when an action is required.
 - If an action needs to be taken or when weather information is asked, respond with JSON:
   {
@@ -48,6 +82,7 @@ interface IChatResponse {
 
 export const localAi = {
   speechToText: async (audio: Blob) => {
+    const started = Date.now()
     //console.log('AUDIO: ', audio)
     const audioBase64 = await new Promise((resolve) => {
       const reader = new FileReader()
@@ -77,16 +112,18 @@ export const localAi = {
       }
     )
     console.log('transcribed result: ', data)
+    logElapsed('speechToText', started)
 
     return data ? data.text : ''
     // return result.data.transcription || ''
   },
 
   textToSpeech: async (text: string) => {
+    const started = Date.now()
     //const result = await axios.post(`http://${config.whisperHost}/ai/tts`, {
     const result = await axios.post(
       `http://${config.ttsHost}/speak`,
-      {text},
+      {text: toSpeechText(text)},
       {
         responseType: 'blob',
         headers: {
@@ -97,12 +134,15 @@ export const localAi = {
     )
 
     console.log('TTS result: ', result)
+    logElapsed('textToSpeech', started)
     return result.data
   },
 
   chat: async (transcription: string) => {
+    const started = Date.now()
     const result = await aiClient.post('/chat/completions', {
-      model: 'qwen2.5:latest',
+      model: config.localAiModel,
+      chat_template_kwargs: {enable_thinking: false},
       messages: [
         systemPrompt,
         {
@@ -111,39 +151,52 @@ export const localAi = {
         }
       ]
     })
-    const {data} = result
-    const {content} = data.choices[0].message
+    const content = result.data.choices[0].message.content
 
     if (!content) {
+      logElapsed('chat', started)
       return 'Sorry, something went wrong'
     }
 
-    const parsed = JSON.parse(content)
+    let parsed
+    try {
+      parsed = JSON.parse(content)
+    } catch (_error) {
+      logElapsed('chat', started)
+      return content
+    }
 
     if (parsed.action && parsed.parameters) {
       const customFunction = getFunctionCall(parsed.action)
 
       if (customFunction) {
         console.log('parsed: ', parsed)
-        const result = await customFunction.functionCall(parsed.parameters)
-        console.log('Custom Function result: ', result)
+        const functionResult = await customFunction.functionCall(
+          parsed.parameters
+        )
+        console.log('Custom Function result: ', functionResult)
         const transcriptionResponse = customFunction.responseHandler({
           ...parsed,
-          ...result
+          ...functionResult
         })
 
         console.log('transcription response: ', transcriptionResponse)
+        logElapsed('chat', started)
+        return transcriptionResponse
       }
     }
-    console.log('result: ', result)
-    return result.data.choices[0].message.content
+
+    logElapsed('chat', started)
+    return content
   },
 
   converse: async (audio: Blob) => {
+    const started = Date.now()
     const transcription = await localAi.speechToText(audio)
 
     const result = await aiClient.post('/chat/completions', {
-      model: 'llama3.2:latest',
+      model: config.localAiModel,
+      chat_template_kwargs: {enable_thinking: false},
       messages: [
         systemPrompt,
         {
@@ -154,6 +207,7 @@ export const localAi = {
     })
 
     console.log('result: ', result)
+    logElapsed('converse', started)
     return result.data.choices[0].message.content
   }
 }

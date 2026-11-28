@@ -48,6 +48,9 @@ module.exports = merge(common, {
       'process.env.OPENWEBUI_HOST': JSON.stringify(
         process.env.OPENWEBUI_HOST || ''
       ),
+      'process.env.LOCAL_AI_MODEL': JSON.stringify(
+        process.env.LOCAL_AI_MODEL || ''
+      ),
       'process.env.WHISPER_HOST': JSON.stringify(
         process.env.WHISPER_HOST || ''
       ),

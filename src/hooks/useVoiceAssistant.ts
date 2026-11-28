@@ -3,10 +3,61 @@ import React from 'react'
 import {MediaRecorderAPI} from '../lib/mediaRecorder'
 import {config} from '../config'
 import {ai} from '../lib/ai'
+import {splitIntoSentences} from '../api/localAi'
 import {findIntent} from '../config/intents'
 import {openWakeWordSocket} from '../services/websocket'
 import {mainStore} from '../store/mainStore'
 import {useAudio} from '../context/audio'
+
+async function playSpeech(text: string) {
+  const pieces = splitIntoSentences(text)
+  const queue: Blob[] = []
+  let index = 0
+  let fetching = false
+
+  async function fetchNext() {
+    if (fetching || index >= pieces.length) return
+    fetching = true
+    try {
+      const blob = await ai.textToSpeech(pieces[index++])
+      queue.push(blob)
+    } catch (error) {
+      console.log('TTS error: ', error)
+    } finally {
+      fetching = false
+      fetchNext()
+    }
+  }
+
+  await fetchNext()
+  fetchNext()
+
+  while (queue.length || fetching) {
+    if (!queue.length) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      continue
+    }
+
+    const blob = queue.shift()
+    if (!blob) continue
+
+    const audioUrl = URL.createObjectURL(blob)
+    const audio = new Audio(audioUrl)
+    audio.muted = false
+    await new Promise<void>((resolve) => {
+      audio.onended = () => {
+        URL.revokeObjectURL(audioUrl)
+        resolve()
+      }
+      audio.play().catch((error) => {
+        console.log('Audio playback error: ', error)
+        URL.revokeObjectURL(audioUrl)
+        resolve()
+      })
+    })
+    fetchNext()
+  }
+}
 
 export function useVoiceAssistant() {
   const [recorder] = React.useState(new MediaRecorderAPI())
@@ -120,6 +171,7 @@ export function useVoiceAssistant() {
   }
 
   async function handleSpeechReponse(audioBlob: Blob) {
+    const pipelineStarted = Date.now()
     setIsListening(false)
     // send audio to AI to transcribe and get answer back from AI
     const transcription = await ai.speechToText(audioBlob)
@@ -136,43 +188,29 @@ export function useVoiceAssistant() {
         foundIntent.sentence
       )
 
-      let speechAudio = null
-
-      if (foundIntent.intent.responseFromTrigger) {
-        speechAudio = await ai.textToSpeech(triggerResult as string)
-      }
-
-      if (foundIntent.intent.tts) {
-        speechAudio = await ai.textToSpeech(triggerResult as string)
-      }
-
-      if (speechAudio) {
-        // play audio
-        const audioUrl = URL.createObjectURL(speechAudio)
-        const audio = new Audio(audioUrl)
-        //const audio = new Audio(speechAudio.data.audioUrl)
-        audio.muted = false
-        await audio.play()
-        audio.onended = () => {
-          URL.revokeObjectURL(audioUrl)
-        }
+      const speechText = (triggerResult as string) || foundIntent.intent.tts
+      if (speechText) {
+        await playSpeech(speechText)
       }
       console.log('saved volume: ', savedVolumeRef.current)
+      console.log(
+        '[timing] voice pipeline (intent):',
+        Date.now() - pipelineStarted,
+        'ms'
+      )
       setVolume(savedVolumeRef.current)
       return
     }
 
     // Send to LLM
     const aiResponse = await ai.chat(transcription)
-    const speechAudio = await ai.textToSpeech(aiResponse)
-
-    // play audio
-    const audio = new Audio(speechAudio.data.audioUrl)
-    audio.muted = false
-    await audio.play()
-    audio.onended = () => {
-      setVolume(savedVolumeRef.current)
-    }
+    await playSpeech(aiResponse)
+    setVolume(savedVolumeRef.current)
+    console.log(
+      '[timing] voice pipeline (chat):',
+      Date.now() - pipelineStarted,
+      'ms'
+    )
   }
 
   return {
