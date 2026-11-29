@@ -46,6 +46,8 @@ export function MusicProvider({children}: {children: React.ReactNode}) {
   const [playingTrack, setPlayingTrack] = React.useState<any>(null)
   const [shufflePlayList, setShufflePlayList] = React.useState<IAudioFile[]>([])
   const [shufflePlayIndex, setShufflePlayIndex] = React.useState(0)
+  const shufflePlayListRef = React.useRef<IAudioFile[]>([])
+  const shufflePlayIndexRef = React.useRef(0)
   const [playerVolume, setPlayerVolume] = React.useState(0.5)
   const playStateRef = React.useRef(playState)
   playStateRef.current = playState
@@ -71,21 +73,22 @@ export function MusicProvider({children}: {children: React.ReactNode}) {
       function onEnd() {
         setPlayState(PlayStates.stopped)
 
-        if (shufflePlayList.length > 0) {
-          if (shufflePlayIndex < shufflePlayList.length - 1) {
-            // console.log('ended: ', shufflePlayList)
-            setShufflePlayIndex((prevIndex) => prevIndex + 1)
-            const file = shufflePlayList[shufflePlayIndex + 1]
-            // console.log('ended next file: ', file)
-            setStreamUrl(`${file.domain}${file.url}`)
-            setPlayingTrack(file)
-            play()
-          } else {
-            setShufflePlayList([])
-            setShufflePlayIndex(0)
-            setPlayingTrack(null)
-            stop()
-          }
+        const list = shufflePlayListRef.current
+        const index = shufflePlayIndexRef.current
+
+        if (list.length === 0) return
+
+        if (index < list.length - 1) {
+          const nextIndex = index + 1
+          setQueue(list, nextIndex)
+          const file = list[nextIndex]
+          setStreamUrl(`${file.domain}${file.url}`)
+          setPlayingTrack(file)
+          play()
+        } else {
+          setQueue([], 0)
+          setPlayingTrack(null)
+          stop()
         }
       }
       audioPlayer.addEventListener('ended', onEnd)
@@ -94,25 +97,34 @@ export function MusicProvider({children}: {children: React.ReactNode}) {
         audioPlayer.removeEventListener('ended', onEnd)
       }
     },
-    [shufflePlayIndex, shufflePlayList]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
   )
 
   function setStreamUrl(url: string) {
     player.current.src = encodeUrl(url)
   }
 
-  function setShuffleList(list: any[]) {
+  function setQueue(list: IAudioFile[], index: number) {
+    shufflePlayListRef.current = list
+    shufflePlayIndexRef.current = index
     setShufflePlayList(list)
-    stop()
+    setShufflePlayIndex(index)
+  }
+
+  function setShuffleList(list: any[]) {
+    setQueue(list, 0)
     const file = list[0]
+    if (!file) return
+
+    stop()
     setStreamUrl(`${file.domain}${file.url}`)
-    // console.log('play')
     setPlayingTrack(file)
     play()
   }
 
   function resetPlaylist() {
-    setShufflePlayList([])
+    setQueue([], 0)
   }
 
   async function play() {
@@ -120,16 +132,25 @@ export function MusicProvider({children}: {children: React.ReactNode}) {
       return
     }
 
-    await player.current.play()
-    setPlayState(PlayStates.playing)
+    try {
+      await player.current.play()
+      setPlayState(PlayStates.playing)
+    } catch (error) {
+      console.log('Audio play error: ', error)
+      setPlayState(PlayStates.stopped)
+    }
   }
 
   function previous() {
-    if (shufflePlayList.length > 0 && shufflePlayIndex > 0) {
-      stop()
-      setShufflePlayIndex((prevIndex) => prevIndex - 1)
+    const list = shufflePlayListRef.current
+    const index = shufflePlayIndexRef.current
 
-      const file = shufflePlayList[shufflePlayIndex - 1]
+    if (list.length > 0 && index > 0) {
+      const previousIndex = index - 1
+      stop()
+      setQueue(list, previousIndex)
+
+      const file = list[previousIndex]
       setStreamUrl(`${file.domain}${file.url}`)
       setPlayingTrack(file)
       play()
@@ -137,14 +158,15 @@ export function MusicProvider({children}: {children: React.ReactNode}) {
   }
 
   function next() {
-    if (
-      shufflePlayList.length > 0 &&
-      shufflePlayIndex < shufflePlayList.length - 1
-    ) {
-      stop()
-      setShufflePlayIndex((prevIndex) => prevIndex + 1)
+    const list = shufflePlayListRef.current
+    const index = shufflePlayIndexRef.current
 
-      const file = shufflePlayList[shufflePlayIndex + 1]
+    if (list.length > 0 && index < list.length - 1) {
+      const nextIndex = index + 1
+      stop()
+      setQueue(list, nextIndex)
+
+      const file = list[nextIndex]
       setStreamUrl(`${file.domain}${file.url}`)
       setPlayingTrack(file)
       play()
