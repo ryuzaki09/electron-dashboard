@@ -1,5 +1,6 @@
 import React from 'react'
 
+import {config} from '../../config'
 import {useTimerStore} from '../../store/timerStore'
 
 export function WithTimer({children}: {children: React.ReactNode}) {
@@ -22,14 +23,16 @@ export function WithTimer({children}: {children: React.ReactNode}) {
               }ms remaining`
             )
           } else {
-            const audio = new Audio('/assets/sounds/timer_finished.wav')
+            const audio = new Audio(`${config.localApiUrl}/assets/sounds/timer_finished.wav`)
 
             let intervalId: NodeJS.Timeout
             const repeatTimes = 3
             let count = 0
             intervalId = setInterval(() => {
               if (count < repeatTimes) {
-                audio.play()
+                audio.play().catch((e) => {
+                  console.log('Timer sound play failed: ', e)
+                })
               }
               count++
 
