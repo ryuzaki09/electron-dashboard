@@ -85,7 +85,7 @@ export function useVoiceAssistant() {
         openWakeWordSocket.start({
           wakeWordDetectedFn: () => {
             savedVolumeRef.current = currentVolumeRef.current
-            setVolume(0.1)
+            setVolume(0)
             setIsListening(true)
           }
         })
