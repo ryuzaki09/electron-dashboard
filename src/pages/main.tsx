@@ -14,11 +14,11 @@ export function Main() {
   const fetchPhotoAlbums = mainStore((store) => store.fetchPhotoAlbums)
 
   React.useEffect(() => {
-    const search = async () => {
-      await plexApi.searchMusic('kelly clarkson')
-    }
+    // const search = async () => {
+    //   await plexApi.searchMusic('kelly clarkson')
+    // }
     fetchPhotoAlbums()
-    search()
+    //search()
   }, [])
 
   return (

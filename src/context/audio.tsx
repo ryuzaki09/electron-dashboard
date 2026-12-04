@@ -21,12 +21,14 @@ export const useAudio = () => React.useContext(MusicContext)
 interface IMusicControls {
   pause: () => void
   resume: () => void
+  setShuffleList: (list: any[]) => void
   playState: () => PlayStates
 }
 
 let registeredMusicControls: IMusicControls = {
   pause: () => {},
   resume: () => {},
+  setShuffleList: () => {},
   playState: () => PlayStates.stopped
 }
 
@@ -57,6 +59,7 @@ export function MusicProvider({children}: {children: React.ReactNode}) {
       registerMusicControls({
         pause,
         resume,
+        setShuffleList,
         playState: () => playStateRef.current
       })
     },

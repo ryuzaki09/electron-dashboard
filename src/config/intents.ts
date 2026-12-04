@@ -140,10 +140,20 @@ export const intents: IIntent = {
   playMusicBy: {
     sentences: ['play music by {slot}', 'play songs by {slot}', 'play {slot}'],
     triggerFn: (transcription: string, sentence: string) => {
-      const keyword = getSlotArgument(transcription, sentence)
-      plexApi.searchMusic(keyword).then((res: any) => {
-        console.log('searched music: ', res)
-      })
+      const keyword = getSlotArgument(transcription, sentence).trim()
+      if (!keyword) return
+
+      plexApi
+        .searchMusic(keyword)
+        .then((res: any[]) => {
+          console.log('searched music: ', res)
+          if (res.length > 0) {
+            getMusicControls().setShuffleList(res)
+          }
+        })
+        .catch((e) => {
+          console.log('Cannot play searched music: ', e)
+        })
     },
     responseFromTrigger: false,
     tts: ''

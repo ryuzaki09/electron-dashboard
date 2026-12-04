@@ -46,6 +46,7 @@ export interface ISearchMediaItem {
     art: string;
     itemId: string;
     media: IMediaItem['Media'];
+    url: string;
   })[]
 }
 
@@ -138,7 +139,8 @@ function transformSearchedMusic(data: ISearchMediaItem[]): ITrackViewDto[] {
     name: d.title,
     domain: config.plexUrl || '',
     type: 'file',
-    url: d.media[0].Part[0].key,
+    // url: d.media[0].Part[0].key,
+    url: d.url,
     art: d.art ?? ''
   }))
 }
