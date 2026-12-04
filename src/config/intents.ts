@@ -7,6 +7,7 @@ import {
   formatCorrectDate
 } from '../helpers/time'
 import {homeAssistantApi} from '../api/homeAssistantApi'
+import {plexApi} from '../api/plexApi'
 import {getMusicControls, PlayStates} from '../context/audio'
 
 interface IIntent {
@@ -132,6 +133,17 @@ export const intents: IIntent = {
       if (playState() === PlayStates.playing) {
         pause()
       }
+    },
+    responseFromTrigger: false,
+    tts: ''
+  },
+  playMusicBy: {
+    sentences: ['play music by {slot}', 'play songs by {slot}', 'play {slot}'],
+    triggerFn: (transcription: string, sentence: string) => {
+      const keyword = getSlotArgument(transcription, sentence)
+      plexApi.searchMusic(keyword).then((res: any) => {
+        console.log('searched music: ', res)
+      })
     },
     responseFromTrigger: false,
     tts: ''
