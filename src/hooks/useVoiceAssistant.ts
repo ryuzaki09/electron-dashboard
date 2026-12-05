@@ -61,10 +61,8 @@ async function playSpeech(text: string) {
 
 export function useVoiceAssistant() {
   const [recorder] = React.useState(new MediaRecorderAPI())
-  const {playerVolume, setVolume} = useAudio()
-  const currentVolumeRef = React.useRef(playerVolume)
-  const savedVolumeRef = React.useRef(0)
-  currentVolumeRef.current = playerVolume
+  const {duckVolume, restoreVolume} = useAudio()
+  const isProcessingRef = React.useRef(false)
 
   // const [isListening, setIsListening] = React.useState(false)
   const {
@@ -84,14 +82,20 @@ export function useVoiceAssistant() {
       if (config.useWakeWord && config.openWakeWordServer) {
         openWakeWordSocket.start({
           wakeWordDetectedFn: () => {
-            savedVolumeRef.current = currentVolumeRef.current
-            setVolume(0)
+            if (
+              mainStore.getState().voiceAssistantIsListening ||
+              isProcessingRef.current
+            ) {
+              return
+            }
+
+            duckVolume()
             setIsListening(true)
           }
         })
       }
     },
-    [setIsListening, setVolume]
+    [duckVolume, setIsListening]
   )
 
   React.useEffect(
@@ -171,46 +175,54 @@ export function useVoiceAssistant() {
   }
 
   async function handleSpeechReponse(audioBlob: Blob) {
+    if (isProcessingRef.current) return
+
     const pipelineStarted = Date.now()
+    isProcessingRef.current = true
     setIsListening(false)
-    // send audio to AI to transcribe and get answer back from AI
-    const transcription = await ai.speechToText(audioBlob)
-    console.log('TRANSCRIPTION: ', transcription)
-    // const aiResponse = await ai.chat(transcription)
-    const foundIntent = findIntent(transcription)
 
-    // Process custom intent trigger
-    if (foundIntent) {
-      console.log('foundIntent: ', foundIntent)
+    try {
+      // send audio to AI to transcribe and get answer back from AI
+      const transcription = await ai.speechToText(audioBlob)
+      console.log('TRANSCRIPTION: ', transcription)
+      // const aiResponse = await ai.chat(transcription)
+      const foundIntent = findIntent(transcription)
 
-      const triggerResult = foundIntent.intent.triggerFn(
-        transcription,
-        foundIntent.sentence
-      )
+      // Process custom intent trigger
+      if (foundIntent) {
+        console.log('foundIntent: ', foundIntent)
 
-      const speechText = (triggerResult as string) || foundIntent.intent.tts
-      if (speechText) {
-        await playSpeech(speechText)
+        const triggerResult = foundIntent.intent.triggerFn(
+          transcription,
+          foundIntent.sentence
+        )
+
+        const speechText = (triggerResult as string) || foundIntent.intent.tts
+        if (speechText) {
+          await playSpeech(speechText)
+        }
+        console.log(
+          '[timing] voice pipeline (intent):',
+          Date.now() - pipelineStarted,
+          'ms'
+        )
+        return
       }
-      console.log('saved volume: ', savedVolumeRef.current)
+
+      // Send to LLM
+      const aiResponse = await ai.chat(transcription)
+      await playSpeech(aiResponse)
       console.log(
-        '[timing] voice pipeline (intent):',
+        '[timing] voice pipeline (chat):',
         Date.now() - pipelineStarted,
         'ms'
       )
-      setVolume(savedVolumeRef.current)
-      return
+    } catch (error) {
+      console.log('Voice response error: ', error)
+    } finally {
+      isProcessingRef.current = false
+      restoreVolume()
     }
-
-    // Send to LLM
-    const aiResponse = await ai.chat(transcription)
-    await playSpeech(aiResponse)
-    setVolume(savedVolumeRef.current)
-    console.log(
-      '[timing] voice pipeline (chat):',
-      Date.now() - pipelineStarted,
-      'ms'
-    )
   }
 
   return {

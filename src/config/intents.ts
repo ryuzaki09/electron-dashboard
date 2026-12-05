@@ -157,6 +157,28 @@ export const intents: IIntent = {
     },
     responseFromTrigger: false,
     tts: ''
+  },
+  adjustVolume: {
+    sentences: ['volume {slot}', 'turn it {slot}'],
+    triggerFn: (transcription: string, sentence: string) => {
+      const volumeLevel = getSlotArgument(transcription, sentence)
+        .toLowerCase()
+        .replace(/[^a-z\s]/g, '')
+        .trim()
+      if (!volumeLevel) return
+
+      const volumeUp = /\b(up|higher|increase|louder|raise)\b/.test(volumeLevel)
+      const volumeDown = /\b(down|lower|decrease|quieter|reduce)\b/.test(
+        volumeLevel
+      )
+      if (!volumeUp && !volumeDown) return
+
+      const {setVolume, getVolume} = getMusicControls()
+
+      setVolume(getVolume() + (volumeUp ? 0.1 : -0.1))
+    },
+    responseFromTrigger: false,
+    tts: ''
   }
 }
 
