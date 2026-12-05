@@ -7,6 +7,7 @@ import {
   formatCorrectDate
 } from '../helpers/time'
 import {homeAssistantApi} from '../api/homeAssistantApi'
+import {plexApi} from '../api/plexApi'
 import {getMusicControls, PlayStates} from '../context/audio'
 
 interface IIntent {
@@ -132,6 +133,71 @@ export const intents: IIntent = {
       if (playState() === PlayStates.playing) {
         pause()
       }
+    },
+    responseFromTrigger: false,
+    tts: ''
+  },
+  skipSong: {
+    sentences: ['skip', 'skip song', 'skip track', 'next song', 'next track'],
+    triggerFn: () => {
+      getMusicControls().next()
+    },
+    responseFromTrigger: false,
+    tts: ''
+  },
+  previousSong: {
+    sentences: [
+      'previous song',
+      'previous track',
+      'go back',
+      'last song',
+      'back a song'
+    ],
+    triggerFn: () => {
+      getMusicControls().previous()
+    },
+    responseFromTrigger: false,
+    tts: ''
+  },
+  playMusicBy: {
+    sentences: ['play music by {slot}', 'play songs by {slot}', 'play {slot}'],
+    triggerFn: (transcription: string, sentence: string) => {
+      const keyword = getSlotArgument(transcription, sentence).trim()
+      if (!keyword) return
+
+      plexApi
+        .searchMusic(keyword)
+        .then((res: any[]) => {
+          console.log('searched music: ', res)
+          if (res.length > 0) {
+            getMusicControls().setShuffleList(res)
+          }
+        })
+        .catch((e) => {
+          console.log('Cannot play searched music: ', e)
+        })
+    },
+    responseFromTrigger: false,
+    tts: ''
+  },
+  adjustVolume: {
+    sentences: ['volume {slot}', 'turn it {slot}'],
+    triggerFn: (transcription: string, sentence: string) => {
+      const volumeLevel = getSlotArgument(transcription, sentence)
+        .toLowerCase()
+        .replace(/[^a-z\s]/g, '')
+        .trim()
+      if (!volumeLevel) return
+
+      const volumeUp = /\b(up|higher|increase|louder|raise)\b/.test(volumeLevel)
+      const volumeDown = /\b(down|lower|decrease|quieter|reduce)\b/.test(
+        volumeLevel
+      )
+      if (!volumeUp && !volumeDown) return
+
+      const {setVolume, getVolume} = getMusicControls()
+
+      setVolume(getVolume() + (volumeUp ? 0.1 : -0.1))
     },
     responseFromTrigger: false,
     tts: ''

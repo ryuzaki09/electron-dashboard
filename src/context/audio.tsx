@@ -21,12 +21,22 @@ export const useAudio = () => React.useContext(MusicContext)
 interface IMusicControls {
   pause: () => void
   resume: () => void
+  next: () => void
+  previous: () => void
+  setShuffleList: (list: any[]) => void
+  setVolume: (volume: number) => void
+  getVolume: () => number
   playState: () => PlayStates
 }
 
 let registeredMusicControls: IMusicControls = {
   pause: () => {},
   resume: () => {},
+  next: () => {},
+  previous: () => {},
+  setShuffleList: () => {},
+  setVolume: () => {},
+  getVolume: () => 0.5,
   playState: () => PlayStates.stopped
 }
 
@@ -49,6 +59,9 @@ export function MusicProvider({children}: {children: React.ReactNode}) {
   const shufflePlayListRef = React.useRef<IAudioFile[]>([])
   const shufflePlayIndexRef = React.useRef(0)
   const [playerVolume, setPlayerVolume] = React.useState(0.5)
+  const playerVolumeRef = React.useRef(playerVolume)
+  const duckedVolumeRef = React.useRef<number | null>(null)
+  playerVolumeRef.current = playerVolume
   const playStateRef = React.useRef(playState)
   playStateRef.current = playState
 
@@ -57,6 +70,11 @@ export function MusicProvider({children}: {children: React.ReactNode}) {
       registerMusicControls({
         pause,
         resume,
+        next,
+        previous,
+        setShuffleList,
+        setVolume,
+        getVolume: () => playerVolumeRef.current,
         playState: () => playStateRef.current
       })
     },
@@ -190,24 +208,39 @@ export function MusicProvider({children}: {children: React.ReactNode}) {
   }
 
   function increaseVolume() {
-    if (playerVolume < 1) {
-      const newVolume = playerVolume + 0.1
-      player.current.volume = newVolume
-      setPlayerVolume(newVolume)
-    }
+    setVolume(playerVolume + 0.1)
   }
 
   function decreaseVolume() {
-    if (playerVolume > 0) {
-      const newVolume = playerVolume - 0.1
-      player.current.volume = newVolume
-      setPlayerVolume(newVolume)
-    }
+    setVolume(playerVolume - 0.1)
   }
 
   function setVolume(volume: number) {
-    player.current.volume = volume
-    setPlayerVolume(volume)
+    const newVolume = Math.max(0, Math.min(1, volume))
+    setPlayerVolume(newVolume)
+
+    if (duckedVolumeRef.current !== null) {
+      duckedVolumeRef.current = newVolume
+      player.current.volume = 0
+      return
+    }
+
+    player.current.volume = newVolume
+  }
+
+  function duckVolume() {
+    if (duckedVolumeRef.current !== null) return
+
+    duckedVolumeRef.current = playerVolumeRef.current
+    player.current.volume = 0
+  }
+
+  function restoreVolume() {
+    if (duckedVolumeRef.current === null) return
+
+    const volume = duckedVolumeRef.current
+    duckedVolumeRef.current = null
+    setVolume(volume)
   }
 
   const isFirstTrack = shufflePlayList.length > 0 && !shufflePlayIndex
@@ -231,6 +264,8 @@ export function MusicProvider({children}: {children: React.ReactNode}) {
         increaseVolume,
         decreaseVolume,
         setVolume,
+        duckVolume,
+        restoreVolume,
         playerVolume,
         playState,
         playingTrack,

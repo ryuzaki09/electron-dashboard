@@ -5,6 +5,7 @@ import classnames from 'classnames'
 import {Container} from '../components/container'
 import {useTime} from '../hooks/useTime'
 import {mainStore} from '../store/mainStore'
+import {plexApi} from '../api/plexApi'
 
 import styles from './main.module.css'
 import {WithPhotoLibrary} from '../components/withPhotoLibrary'
@@ -13,7 +14,11 @@ export function Main() {
   const fetchPhotoAlbums = mainStore((store) => store.fetchPhotoAlbums)
 
   React.useEffect(() => {
+    // const search = async () => {
+    //   await plexApi.searchMusic('kelly clarkson')
+    // }
     fetchPhotoAlbums()
+    //search()
   }, [])
 
   return (

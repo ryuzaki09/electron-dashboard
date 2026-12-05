@@ -18,6 +18,7 @@ app.use(bodyParser.urlencoded({extended: false}))
 app.use(bodyParser.json())
 // serve static files
 app.use(express.static(path.join(__dirname, 'public')))
+app.use(express.static(path.join(__dirname, '../public')))
 app.use(express.static(path.join(__dirname, 'dist')))
 // mount a virtual static path
 if (fs.existsSync(userVideoPath)) {

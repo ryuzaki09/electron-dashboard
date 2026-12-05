@@ -36,6 +36,20 @@ export interface IMediaItem {
   type: 'track'
 }
 
+export interface ISearchMediaItem {
+  parentKey: number;
+  parentTitle: string;
+  data: (Omit<
+    IMediaItem,
+    'Media' | 'Image' | 'originalTitle' | 'ratingKey'
+  > & {
+    art: string;
+    itemId: string;
+    media: IMediaItem['Media'];
+    url: string;
+  })[]
+}
+
 const client = axios.create({
   baseURL: config.externalApiUrl
 })
@@ -51,6 +65,18 @@ export const plexApi = {
     const {data} = await client.get(`/plex/playlist/${ratingKey}`)
 
     return data ? transformPlaylistTracks(data) : []
+  },
+
+  searchMusic: async (keyword: string) => {
+    const {data} = await client.get(`/plex/music/search?keyword=${keyword}`)
+
+    // console.log('searched music: ', data)
+    if (!data.length) {
+      return []
+    }
+
+    return transformSearchedMusic(data)
+    // return data
   }
 }
 
@@ -90,5 +116,31 @@ function transformPlaylistTracks(data: IMediaItem[]): ITrackViewDto[] {
     type: 'file',
     url: d.Media[0].Part[0].key,
     art: d.Image ? d.Image[0].url : ''
+  }))
+}
+
+type TSearchMediaData = ISearchMediaItem['data'][number]
+
+function transformSearchedMusic(data: ISearchMediaItem[]): ITrackViewDto[] {
+  const combinedAllData = data.reduce<ISearchMediaItem['data'][]>(
+    (acc, value) => {
+      if (value.data && value.data.length > 0) {
+        acc.push(value.data)
+      }
+
+      return acc
+    },
+    []
+  )
+
+  const flattenedData = combinedAllData.flat() as unknown as TSearchMediaData[]
+
+  return flattenedData.map((d: TSearchMediaData) => ({
+    name: d.title,
+    domain: config.plexUrl || '',
+    type: 'file',
+    // url: d.media[0].Part[0].key,
+    url: d.url,
+    art: d.art ?? ''
   }))
 }
