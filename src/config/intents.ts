@@ -137,6 +137,28 @@ export const intents: IIntent = {
     responseFromTrigger: false,
     tts: ''
   },
+  skipSong: {
+    sentences: ['skip', 'skip song', 'skip track', 'next song', 'next track'],
+    triggerFn: () => {
+      getMusicControls().next()
+    },
+    responseFromTrigger: false,
+    tts: ''
+  },
+  previousSong: {
+    sentences: [
+      'previous song',
+      'previous track',
+      'go back',
+      'last song',
+      'back a song'
+    ],
+    triggerFn: () => {
+      getMusicControls().previous()
+    },
+    responseFromTrigger: false,
+    tts: ''
+  },
   playMusicBy: {
     sentences: ['play music by {slot}', 'play songs by {slot}', 'play {slot}'],
     triggerFn: (transcription: string, sentence: string) => {

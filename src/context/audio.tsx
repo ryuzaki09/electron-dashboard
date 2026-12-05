@@ -21,6 +21,8 @@ export const useAudio = () => React.useContext(MusicContext)
 interface IMusicControls {
   pause: () => void
   resume: () => void
+  next: () => void
+  previous: () => void
   setShuffleList: (list: any[]) => void
   setVolume: (volume: number) => void
   getVolume: () => number
@@ -30,6 +32,8 @@ interface IMusicControls {
 let registeredMusicControls: IMusicControls = {
   pause: () => {},
   resume: () => {},
+  next: () => {},
+  previous: () => {},
   setShuffleList: () => {},
   setVolume: () => {},
   getVolume: () => 0.5,
@@ -66,6 +70,8 @@ export function MusicProvider({children}: {children: React.ReactNode}) {
       registerMusicControls({
         pause,
         resume,
+        next,
+        previous,
         setShuffleList,
         setVolume,
         getVolume: () => playerVolumeRef.current,
